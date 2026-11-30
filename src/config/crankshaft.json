@@ -24,7 +24,8 @@
         "bluetooth": {
           "enabled": true,
           "name": "Crankshaft",
-          "pairing_window_seconds": 600
+          "pairing_window_seconds": 600,
+          "release_while_projecting": true
         }
       },
       "logging": {

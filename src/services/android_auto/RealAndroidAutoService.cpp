@@ -3510,6 +3510,7 @@ void RealAndroidAutoService::startWirelessBootstrap() {
   WirelessAABootstrap::Options options;
   options.pairingWindowSeconds = m_wirelessPairingWindowSeconds;
   options.adapterAlias = m_wirelessBluetoothName;
+  options.releaseBluetoothWhileProjecting = m_wirelessReleaseBluetooth;
   if (!m_wirelessBootstrap->start([this]() { return currentWirelessInfo(); }, options)) {
     Logger::instance().warning(
         "[RealAndroidAutoService] Bluetooth wireless AA bootstrap unavailable; phones must use "
@@ -3871,6 +3872,8 @@ void RealAndroidAutoService::configureTransport(const QMap<QString, QVariant>& s
     m_wirelessPairingWindowSeconds = qBound(
         0, wirelessSetting("wireless.bluetooth.pairing_window_seconds", 600).toInt(), 3600);
     m_wirelessBluetoothName = wirelessSetting("wireless.bluetooth.name", QString()).toString();
+    m_wirelessReleaseBluetooth =
+        wirelessSetting("wireless.bluetooth.release_while_projecting", true).toBool();
     m_wirelessListenInAutoMode = wirelessSetting("wireless.listen_in_auto_mode", true).toBool();
 
     // "random": fresh WPA2 password each time core starts. The phone receives

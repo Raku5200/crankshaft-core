@@ -320,6 +320,8 @@ namespace {
 // before we reconnect it, and how many times we do that per start().
 constexpr qint64 kHeadsetGraceMs = 15000;
 constexpr int kMaxHeadsetRetries = 3;
+// Wait after Android Auto connects before dropping the Bluetooth link.
+constexpr int kReleaseDelayMs = 3000;
 }  // namespace
 
 // WirelessAABootstrap
@@ -492,7 +494,56 @@ void WirelessAABootstrap::stop() {
 }
 
 void WirelessAABootstrap::setProjectionActive(bool active) {
+  const bool changed = active != m_projectionActive;
   m_projectionActive = active;
+  if (changed && active && m_running && m_options.releaseBluetoothWhileProjecting) {
+    // Let the session settle first; the phone may still be finishing the
+    // Wi-Fi handshake on the Android Auto channel.
+    QTimer::singleShot(kReleaseDelayMs, this, [this]() {
+      if (m_running && m_projectionActive) {
+        releasePhonesForProjection();
+      }
+    });
+  }
+}
+
+// Android Auto runs over Wi-Fi; Bluetooth was only needed to start it. While
+// the headset link stays up the phone sends call audio to the Pi, which has
+// no hands-free audio. Dropping the link keeps calls on the phone (same as the
+// open-source wireless Android Auto dongles do after the launch handshake).
+void WirelessAABootstrap::releasePhonesForProjection() {
+  QSet<QString> devices;
+  for (auto it = m_hspFds.constBegin(); it != m_hspFds.constEnd(); ++it) {
+    devices.insert(it.key());
+  }
+  for (auto it = m_aaSessions.constBegin(); it != m_aaSessions.constEnd(); ++it) {
+    devices.insert(it.key());
+  }
+  for (const QString& path : std::as_const(devices)) {
+    closeSession(path);
+    if (m_hspFds.contains(path)) {
+      ::close(m_hspFds.take(path));
+    }
+    m_hspSinceMs.remove(path);
+    disconnectDevice(path, QStringLiteral("Android Auto is running over Wi-Fi; calls stay on "
+                                          "the phone"));
+  }
+}
+
+void WirelessAABootstrap::disconnectDevice(const QString& devicePath, const QString& why) {
+  logInfo(QStringLiteral("Releasing Bluetooth link to %1 (%2)").arg(devicePath, why));
+  QDBusInterface device(QLatin1String(BLUEZ_SERVICE), devicePath,
+                        QLatin1String(BLUEZ_DEVICE_INTERFACE), QDBusConnection::systemBus());
+  auto* watcher = new QDBusPendingCallWatcher(device.asyncCall(QStringLiteral("Disconnect")), this);
+  connect(watcher, &QDBusPendingCallWatcher::finished, this,
+          [devicePath](QDBusPendingCallWatcher* w) {
+            QDBusPendingReply<> r = *w;
+            if (r.isError()) {
+              logInfo(QStringLiteral("Bluetooth disconnect of %1 failed (%2: %3)")
+                          .arg(devicePath, r.error().name(), r.error().message()));
+            }
+            w->deleteLater();
+          });
 }
 
 void WirelessAABootstrap::openPairingWindow(int seconds) {
@@ -799,6 +850,14 @@ void WirelessAABootstrap::onNewConnection(bool isAndroidAuto, const QDBusObjectP
   const int ownFd = fd.isValid() ? ::dup(fd.fileDescriptor()) : -1;
   if (ownFd < 0) {
     logWarn(QStringLiteral("NewConnection from %1 without a usable socket").arg(devicePath));
+    return;
+  }
+
+  if (!isAndroidAuto && m_projectionActive && m_options.releaseBluetoothWhileProjecting) {
+    // The phone reconnected the headset while Android Auto is already running
+    // over Wi-Fi: refuse it, or call audio would come to the Pi again.
+    ::close(ownFd);
+    disconnectDevice(devicePath, QStringLiteral("headset reconnected during Android Auto"));
     return;
   }
 

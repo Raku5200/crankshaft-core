@@ -529,6 +529,8 @@ class RealAndroidAutoService : public AndroidAutoService {
   bool m_wirelessBluetoothEnabled{true};
   int m_wirelessPairingWindowSeconds{120};
   QString m_wirelessBluetoothName;
+  // Drop Bluetooth once wireless Android Auto runs, so calls stay on the phone.
+  bool m_wirelessReleaseBluetooth{true};
   WirelessAABootstrap* m_wirelessBootstrap{nullptr};
   // Auto mode also listens for wireless phones next to the USB scan.
   bool m_wirelessListenInAutoMode{true};

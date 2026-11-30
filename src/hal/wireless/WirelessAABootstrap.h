@@ -163,6 +163,10 @@ class WirelessAABootstrap : public QObject {
     QString adapterAlias;
     // RFCOMM channel for the Android Auto wireless service.
     quint16 rfcommChannel{8};
+    // Drop the phone's Bluetooth link once Android Auto is running, so the
+    // phone keeps call audio itself instead of treating the Pi as a headset.
+    // Reconnected when the projection ends, to start Android Auto again.
+    bool releaseBluetoothWhileProjecting{true};
   };
 
   using WifiInfoProvider = std::function<aawireless::WifiInfo()>;
@@ -249,4 +253,6 @@ class WirelessAABootstrap : public QObject {
   bool adapterAdvertisesAndroidAuto() const;
   quint16 m_rfcommChannel{0};
   void reconnectHeadset(const QString& devicePath);
+  void releasePhonesForProjection();
+  void disconnectDevice(const QString& devicePath, const QString& why);
 };
