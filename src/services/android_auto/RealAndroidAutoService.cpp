@@ -2141,7 +2141,7 @@ class AAVideoEventHandler final
       if (m_service->m_videoPaused) {
         // Session (re)started while the reversing camera is up.
         // This runs on the aasdk thread: hop to the service's thread first.
-        auto* service = m_service;
+        RealAndroidAutoService* service = m_service.data();
         QMetaObject::invokeMethod(
             service,
             [service]() {
