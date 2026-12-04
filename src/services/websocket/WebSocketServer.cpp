@@ -674,6 +674,15 @@ void WebSocketServer::handlePublish(const QString& topic, const QVariantMap& pay
         return;
       }
 
+      if (topic == QStringLiteral("android-auto/video/pause")) {
+        // {"paused": bool, "reason": "..."}; the UI pauses AA video while the
+        // reversing camera is on screen.
+        aaService->setVideoPaused(
+            payload.value(QStringLiteral("paused")).toBool(false),
+            payload.value(QStringLiteral("reason"), QStringLiteral("UI request")).toString());
+        return;
+      }
+
       if (topic == QStringLiteral("android-auto/audio-output")) {
         // UI audio output preference: {"target": "head_unit" | "phone"}
         const QString target = payload.value(QStringLiteral("target")).toString().toLower();

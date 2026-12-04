@@ -117,6 +117,14 @@ class AndroidAutoService : public QObject {
   virtual void requestVideoKeyframe(const QString& reason);
 
   /**
+   * @brief Pause or resume the phone's video, as head units do for a reversing
+   * camera: paused sends "native" video focus so the phone stops streaming
+   * (audio carries on); resuming sends "projected" focus, which restarts the
+   * stream from a keyframe. Default implementation is a no-op.
+   */
+  virtual void setVideoPaused(bool paused, const QString& reason);
+
+  /**
    * @brief Choose where the phone plays its audio.
    *
    * true: the head unit does not offer audio channels, so the phone keeps its audio

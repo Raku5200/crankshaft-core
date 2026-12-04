@@ -2138,6 +2138,21 @@ class AAVideoEventHandler final
       m_service->m_videoStarted = true;
       m_service->publishProjectionStatus(QStringLiteral("video_started"));
       m_service->armOptionalChannelReceivesAfterPrimaryStart();
+      if (m_service->m_videoPaused) {
+        // Session (re)started while the reversing camera is up.
+        // This runs on the aasdk thread: hop to the service's thread first.
+        auto* service = m_service;
+        QMetaObject::invokeMethod(
+            service,
+            [service]() {
+              QTimer::singleShot(300, service, [service]() {
+                if (service->m_videoPaused && service->m_videoEventHandler) {
+                  service->m_videoEventHandler->sendNativeFocus();
+                }
+              });
+            },
+            Qt::QueuedConnection);
+      }
     }
     armReceive();
   }
@@ -3621,6 +3636,9 @@ void RealAndroidAutoService::requestVideoKeyframe(const QString& reason) {
   if (m_state != ConnectionState::CONNECTED || !m_videoStarted || !m_videoEventHandler) {
     return;
   }
+  if (m_videoPaused) {
+    return;  // no video wanted while the reversing camera is up
+  }
   if (m_deviceGoneRecoveryScheduled) {
     return;
   }
@@ -3668,6 +3686,27 @@ void RealAndroidAutoService::requestVideoKeyframe(const QString& reason) {
   Logger::instance().info(
       QString("[RealAndroidAutoService] Asking the phone for a keyframe (%1)").arg(reason));
   m_videoEventHandler->sendProjectedFocusKick();
+}
+
+void RealAndroidAutoService::setVideoPaused(bool paused, const QString& reason) {
+  if (paused == m_videoPaused) {
+    return;
+  }
+  m_videoPaused = paused;
+  Logger::instance().info(QString("[RealAndroidAutoService] Video %1 (%2)")
+                              .arg(paused ? QStringLiteral("paused") : QStringLiteral("resumed"))
+                              .arg(reason));
+  if (m_state != ConnectionState::CONNECTED || !m_videoStarted || !m_videoEventHandler) {
+    return;  // a session that starts later picks the state up at video start
+  }
+  if (paused) {
+    m_videoEventHandler->sendNativeFocus();
+  } else {
+    // Projected focus restarts the stream with SPS/PPS + IDR.
+    m_lastKeyframeRequestMs = QDateTime::currentMSecsSinceEpoch();
+    m_keyframeRequestStreak = 0;
+    m_videoEventHandler->sendProjectedFocusKick();
+  }
 }
 
 void RealAndroidAutoService::setConnectionMode(const QString& mode) {

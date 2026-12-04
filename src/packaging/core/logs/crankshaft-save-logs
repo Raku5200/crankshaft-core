@@ -59,6 +59,21 @@ fi
     lsusb 2>&1; echo
     ip addr 2>&1
 } > "$DIR/system.txt" 2>&1
+# Reversing camera: video devices and what each UVC camera can send.
+{
+    ls -l /dev/video* 2>&1; echo
+    for n in /sys/class/video4linux/video*; do
+        echo "$(basename "$n"): $(cat "$n/name" 2>/dev/null) driver=$(basename "$(readlink "$n/device/driver" 2>/dev/null)") index=$(cat "$n/index" 2>/dev/null)"
+    done; echo
+    if command -v v4l2-ctl >/dev/null 2>&1; then
+        v4l2-ctl --list-devices 2>&1; echo
+        for n in /sys/class/video4linux/video*; do
+            [ "$(basename "$(readlink "$n/device/driver" 2>/dev/null)")" = uvcvideo ] || continue
+            echo "== /dev/$(basename "$n")"
+            v4l2-ctl -d "/dev/$(basename "$n")" --list-formats-ext 2>&1 | head -80
+        done
+    fi
+} > "$DIR/camera.txt" 2>&1
 {
     systemd-analyze 2>&1; echo
     systemd-analyze critical-chain crankshaft-core.service 2>&1; echo

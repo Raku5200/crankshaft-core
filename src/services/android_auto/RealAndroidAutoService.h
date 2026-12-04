@@ -163,6 +163,7 @@ class RealAndroidAutoService : public AndroidAutoService {
       const std::shared_ptr<IWirelessNetworkManager>& manager) override;
   void setConnectionMode(const QString& mode) override;
   void requestVideoKeyframe(const QString& reason) override;
+  void setVideoPaused(bool paused, const QString& reason) override;
   void setAudioOutputOnPhone(bool onPhone) override;
   bool sendRotaryInput(int steps) override;
   void setEventBus(EventBus* eventBus) {
@@ -455,6 +456,8 @@ class RealAndroidAutoService : public AndroidAutoService {
   bool m_videoConfigured{false};
   bool m_videoStarted{false};
   qint64 m_lastKeyframeRequestMs{0};
+  // Video paused by the UI (reversing camera on screen): native focus sent.
+  bool m_videoPaused{false};
   // Keyframe requests in a row while the UI decoder stays stalled; used to
   // escalate from a focus kick to a focus toggle to a session reconnect.
   int m_keyframeRequestStreak{0};

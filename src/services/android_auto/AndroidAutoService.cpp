@@ -344,6 +344,11 @@ void AndroidAutoService::requestVideoKeyframe(const QString& reason) {
   Q_UNUSED(reason)
 }
 
+void AndroidAutoService::setVideoPaused(bool paused, const QString& reason) {
+  Q_UNUSED(paused)
+  Q_UNUSED(reason)
+}
+
 bool AndroidAutoService::sendRotaryInput(int steps) {
   Q_UNUSED(steps);
   return false;
