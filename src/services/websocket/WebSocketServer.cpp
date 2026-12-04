@@ -678,7 +678,7 @@ void WebSocketServer::handlePublish(const QString& topic, const QVariantMap& pay
         // {"paused": bool, "reason": "..."}; the UI pauses AA video while the
         // reversing camera is on screen.
         aaService->setVideoPaused(
-            payload.value(QStringLiteral("paused")).toBool(false),
+            payload.value(QStringLiteral("paused"), false).toBool(),
             payload.value(QStringLiteral("reason"), QStringLiteral("UI request")).toString());
         return;
       }
